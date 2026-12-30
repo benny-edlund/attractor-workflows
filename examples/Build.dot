@@ -1,0 +1,25 @@
+digraph Build {
+    graph [label="Build and verify", goal="Verify the approved source or propose a correction", model_connection="ollama", reasoning_effort="off", llm_model="qwen3.5:4b", workspace_root="${graphDir}"]
+    rankdir="TB"
+    start [label="Start", shape="Mdiamond"]
+    choose [label="Which compiler?", shape="diamond"]
+    msvc [tool_command="cl.exe /nologo /EHsc HelloWorld.cpp /Fe:HelloWorld.exe", label="Build with MSVC", shape="parallelogram"]
+    mingw [tool_command="g++.exe -std=c++14 HelloWorld.cpp -o HelloWorld.exe", label="Build with MinGW", shape="parallelogram"]
+    verify [tool_command="powershell.exe -NoProfile -NonInteractive -Command \"$ErrorActionPreference = 'Stop'; $lines = @(& .\\HelloWorld.exe); if ($LASTEXITCODE -ne 0 -or $lines.Count -ne 1 -or $lines[0] -cne 'Hello, World!') { [Console]::Error.WriteLine('Expected Hello, World! Got: ' + ($lines -join ' / ') + ' Exit: ' + $LASTEXITCODE); exit 1 }; $lines[0]\"", simulated_output="Hello, World!", output_variable="actual", label="Run and verify", shape="parallelogram"]
+    repair [prompt="Correct this C++14 program to print exactly Hello, World! and exit 0. Compiler: ${context.compiler}. Return only corrected raw C++ source, no Markdown.\nSource:\n${context.source}\nDiagnostics:\n${context.tool.stdout}\n${context.tool.stderr}", output_format="code", prompt_only=true, output_variable="source", label="Fix build or output", shape="box"]
+    fixed [shape=cylinder, label="Return for review", output_variable="route", value="review"]
+    verified [shape=cylinder, label="Return verified", output_variable="route", value="verified"]
+    done [shape=Msquare, label="End"]
+
+    start -> choose
+    choose -> msvc [condition="context.compiler=cl.exe"]
+    choose -> mingw [condition="context.compiler=\"g++.exe\""]
+    msvc -> verify
+    mingw -> verify
+    msvc -> repair [condition="outcome=fail && context.tool.executed=true"]
+    mingw -> repair [condition="outcome=fail && context.tool.executed=true"]
+    verify -> repair [condition="outcome=fail && context.tool.executed=true"]
+    repair -> fixed -> done
+    verify -> verified [condition="outcome=success"]
+    verified -> done
+}

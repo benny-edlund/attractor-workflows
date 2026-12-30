@@ -1,0 +1,11 @@
+digraph CheckCompiler {
+    graph [label="Windows C++ compiler check", goal="Find a working C++ compiler and linker"]
+    rankdir=TB
+    start [shape=Mdiamond, label="Start"]
+    check [shape=parallelogram, label="Check MSVC or MinGW",
+        output_variable="compiler", simulated_output="g++.exe", tool_command="powershell.exe -NoProfile -NonInteractive -Command \"Set-Location -LiteralPath $env:ATTRACTOR_STAGE_DIR -ErrorAction Stop; Set-Content -LiteralPath probe.cpp -Encoding Ascii -Value '#include <iostream>', 'int main() { return 0; }' -ErrorAction Stop; $errors = @(); foreach ($name in 'cl.exe','g++.exe') { $cc = Get-Command $name -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1; if (!$cc) { $errors += ($name + ' missing from PATH'); continue }; $flags = if ($name -eq 'cl.exe') { '/nologo','/EHsc','probe.cpp','/Fe:msvc.exe' } else { '-std=c++14','probe.cpp','-o','mingw.exe' }; $log = & $cc.Source @flags 2>&1; if ($LASTEXITCODE -eq 0) { [Console]::Write($name); exit 0 }; $errors += ($name + ' failed: ' + ($log -join ' ')) }; [Console]::Error.WriteLine(($errors -join ' | ')); exit 1\""]
+    done [shape=Msquare, label="Compiler ready"]
+
+    start -> check
+    check -> done [condition="outcome=success"]
+}

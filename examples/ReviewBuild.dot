@@ -1,0 +1,21 @@
+digraph HelloWorld {
+    graph [label="Build Hello World", goal="Create a C++ console application for Windows", model_connection="ollama", reasoning_effort="off", llm_model="qwen3.5:4b", workspace_root="${graphDir}"]
+    rankdir="TB"
+    start [label="Start", shape="Mdiamond"]
+    check [shape=doubleoctagon, label="Validate environment", graph_file="CheckCompiler.dot", outputs="compiler"]
+    plan [output_variable="plan", path="implementation_plan.md", label="Read approved plan", shape="tab"]
+    generate [prompt="$goal. Use ${context.compiler}. Print exactly Hello, World! followed by a newline and return 0. Return only raw C++14 source without Markdown or explanations. No filesystem, network or process access. Plan for reference:\n${context.plan}", output_format="code", prompt_only=true, output_variable="source", label="Generate C++", shape="box"]
+    review [label="Review source", shape="hexagon", review_variable="source", output_format="code"]
+    revise [prompt="Review this C++14 program for errors. It must print exactly Hello, World! and exit 0. Return only corrected source, no Markdown.\n${context.source}", output_variable="source", output_format="code", prompt_only=true, label="Revise source", shape="box"]
+    write [content="${context.source}", output_file="HelloWorld.cpp", label="Save HelloWorld.cpp", shape="note"]
+    build [shape=doubleoctagon, label="Build and verify", graph_file="Build.dot", inputs="compiler,source", outputs="source,route"]
+    done [label="Verified", shape="Msquare"]
+
+    start -> check -> plan -> generate -> review
+    review -> revise [label="Revise"]
+    revise -> review
+    review -> write [label="Approve"]
+    write -> build
+    build -> review [label="Review fix", condition="context.route=review"]
+    build -> done [label="Verified", condition="context.route=verified"]
+}

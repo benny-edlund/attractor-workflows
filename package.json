@@ -1,0 +1,43 @@
+{
+  "name": "attractor-workflows",
+  "displayName": "Attractor Workflows",
+  "description": "Visually edit and run Attractor DOT workflows in VS Code.",
+  "version": "0.3.8",
+  "publisher": "attractor-local",
+  "license": "Apache-2.0",
+  "engines": { "vscode": "^1.96.0" },
+  "categories": ["Other", "Visualization"],
+  "main": "./src/extension.js",
+  "extensionKind": ["workspace"],
+  "capabilities": {
+    "untrustedWorkspaces": { "supported": "limited", "description": "Graph editing is available. Live execution requires workspace trust." },
+    "virtualWorkspaces": false
+  },
+  "scripts": {
+    "test": "node --test",
+    "package": "pwsh -NoProfile -File scripts/package.ps1"
+  },
+  "contributes": {
+    "configuration": {
+      "title": "Attractor",
+      "properties": {
+        "attractor.defaultOllamaURL": {
+          "type": "string",
+          "scope": "resource",
+          "default": "http://127.0.0.1:11434",
+          "description": "Default Ollama URL for direct model requests. Use an HTTP or HTTPS server base URL without credentials. Model tasks can override this value."
+        }
+      }
+    },
+    "customEditors": [{
+      "viewType": "attractor.graph",
+      "displayName": "Attractor Graph",
+      "selector": [{ "filenamePattern": "*.dot" }],
+      "priority": "default"
+    }],
+    "commands": [
+      { "command": "attractor.new", "title": "Attractor: New Workflow" },
+      { "command": "attractor.open", "title": "Attractor: Open Graph" }
+    ]
+  }
+}

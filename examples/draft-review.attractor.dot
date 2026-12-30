@@ -1,0 +1,15 @@
+digraph DraftReview {
+    graph [label="Draft review", goal="Prepare a concise implementation plan"]
+    rankdir="TB"
+
+    start [shape=Mdiamond, label="Start"]
+    draft [shape=box, label="Draft plan", prompt="Draft a plan to achieve this goal: $goal"]
+    review [shape=hexagon, label="Review plan"]
+    revise [shape=box, label="Revise plan", prompt="Revise the initial plan with a focus on testability."]
+    done [shape=Msquare, label="Done"]
+
+    start -> draft -> review
+    review -> done [label="[A] Approve"]
+    review -> revise [label="[R] Revise"]
+    revise -> review
+}

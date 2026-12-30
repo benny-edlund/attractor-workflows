@@ -1,0 +1,32 @@
+digraph HelloWorld {
+    graph [label="Build Hello World", goal="Create a C++ console application for Windows", llm_model="qwen3.5:4b", workspace_root="${graphDir}"]
+    rankdir="TB"
+    start [label="Start", shape="Mdiamond"]
+    check [shape=doubleoctagon, label="Validate environment", graph_file="CheckCompiler.dot", outputs="compiler"]
+    plan [output_variable="plan", path="implementation_plan.md", label="Read approved plan", shape="tab"]
+    generate [prompt="$goal. Use ${context.compiler}. Print exactly Hello, World! followed by a newline and return 0. Return only raw C++14 source without Markdown or explanations. No filesystem, network or process access. Plan for reference:\n${context.plan}", output_format="code", prompt_only=true, output_variable="source", label="Generate C++", shape="box"]
+    review [label="Review source", shape="hexagon"]
+    revise [prompt="Review this C++14 program for errors. It must print exactly Hello, World! and exit 0. Return only corrected source, no Markdown.\n${context.source}", output_variable="source", output_format="code", prompt_only=true, label="Revise source", shape="box"]
+    write [content="${context.source}", output_file="HelloWorld.cpp", label="Save HelloWorld.cpp", shape="note"]
+    choose [label="Which compiler?", shape="diamond"]
+    msvc [tool_command="cl.exe /nologo /EHsc HelloWorld.cpp /Fe:HelloWorld.exe", label="Build with MSVC", shape="parallelogram"]
+    mingw [tool_command="g++.exe -std=c++14 HelloWorld.cpp -o HelloWorld.exe", label="Build with MinGW", shape="parallelogram"]
+    verify [tool_command="powershell.exe -NoProfile -NonInteractive -Command \"$ErrorActionPreference = 'Stop'; $lines = @(& .\\HelloWorld.exe); if ($LASTEXITCODE -ne 0 -or $lines.Count -ne 1 -or $lines[0] -cne 'Hello, World!') { [Console]::Error.WriteLine('Expected Hello, World! Got: ' + ($lines -join ' / ') + ' Exit: ' + $LASTEXITCODE); exit 1 }; $lines[0]\"", simulated_output="Hello, World!", output_variable="actual", label="Run and verify", shape="parallelogram"]
+    repair [prompt="Correct this C++14 program to print exactly Hello, World! and exit 0. Compiler: ${context.compiler}. Return only corrected raw C++ source, no Markdown.\nSource:\n${context.source}\nDiagnostics:\n${context.tool.stdout}\n${context.tool.stderr}", output_format="code", prompt_only=true, output_variable="source", label="Fix build or output", shape="box"]
+    done [label="Verified", shape="Msquare"]
+
+    start -> check -> plan -> generate -> review
+    review -> revise [label="Revise"]
+    revise -> review
+    review -> write [label="Approve"]
+    write -> choose
+    choose -> msvc [condition="context.compiler=cl.exe"]
+    choose -> mingw [condition="context.compiler=\"g++.exe\""]
+    msvc -> verify
+    mingw -> verify
+    msvc -> repair [condition="outcome=fail && context.tool.executed=true"]
+    mingw -> repair [condition="outcome=fail && context.tool.executed=true"]
+    verify -> repair [condition="outcome=fail && context.tool.executed=true"]
+    repair -> review
+    verify -> done [condition="outcome=success"]
+}

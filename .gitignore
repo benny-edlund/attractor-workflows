@@ -1,0 +1,9 @@
+node_modules/
+dist/
+*.vsix
+.logs/
+.attractor/
+.env
+.env.*
+.vscode-test/
+.DS_Store
