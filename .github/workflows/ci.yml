@@ -3,9 +3,15 @@ name: Test and release
 on:
   push:
     branches: ['**']
-    tags: ['v*']
+  release:
+    types: [published]
   pull_request:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Optional existing published release tag to backfill a missing VSIX'
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -19,6 +25,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
+          ref: ${{ inputs.release_tag && format('refs/tags/{0}', inputs.release_tag) || github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@v6
         with:
@@ -32,12 +39,15 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
+          ref: ${{ inputs.release_tag && format('refs/tags/{0}', inputs.release_tag) || github.sha }}
           persist-credentials: false
       - name: Check release tag and build VSIX
         shell: pwsh
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.release_tag }}
         run: |
           $manifest = Get-Content package.json -Raw | ConvertFrom-Json
-          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -cne "v$($manifest.version)") {
+          if ($env:RELEASE_TAG -and $env:RELEASE_TAG -cne "v$($manifest.version)") {
             throw 'Release tag must match v followed by the package.json version.'
           }
           ./scripts/package.ps1
@@ -48,7 +58,7 @@ jobs:
           if-no-files-found: error
 
   release:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
     needs: package
     runs-on: ubuntu-latest
     permissions:
@@ -57,7 +67,15 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: attractor-vsix
-      - name: Publish GitHub release
+      - name: Attach VSIX to published release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" ./*.vsix --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          draft=$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)
+          if [[ "$draft" != false ]]; then
+            echo "::error::Publish the release before attaching the VSIX."
+            exit 1
+          fi
+          gh release upload "$RELEASE_TAG" ./*.vsix --repo "$GITHUB_REPOSITORY"

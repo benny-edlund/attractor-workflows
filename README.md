@@ -167,7 +167,16 @@ Build the installable VSIX in `dist/` with PowerShell 7.
 
     pwsh -NoProfile -File scripts/package.ps1
 
-GitHub Actions runs the full suite on Windows and Linux for pushes and pull requests. Successful runs upload the VSIX as a workflow artifact. To publish a GitHub release, update the version in package.json, commit and push the change, then push a matching version tag such as `v0.3.8`. The release job checks the tag against the package version and attaches the tested build. It does not publish to the VS Code Marketplace.
+GitHub Actions tests branch pushes and pull requests on Windows and Linux and uploads a VSIX artifact. Pushing a tag alone does not publish a release.
+
+### Publish a release
+
+1. Commit and push the desired version in `package.json`.
+2. Open **Releases → Draft a new release** on GitHub. Select an existing tag or create one on the desired commit. Use `v` followed by the package version, for example `v0.3.8`.
+3. Enter the title and notes, then click **Publish release**. Publishing a prerelease works too. Saving a draft does not start the build.
+4. After the tagged source passes both test jobs, Actions attaches the VSIX to that release. Existing assets and release notes are preserved.
+
+For a published release whose tag predates this workflow, open **Actions → Test and release → Run workflow**, choose `main`, and enter the release tag in `release_tag`. This rebuilds the tagged source and attaches a missing VSIX. Leave the field blank for a test build only.
 
 To run the source in a VS Code Extension Development Host, use the CLI from this folder.
 
